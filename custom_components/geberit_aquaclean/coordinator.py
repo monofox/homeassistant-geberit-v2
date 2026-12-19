@@ -16,6 +16,7 @@ from bleak_retry_connector import (
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
@@ -41,6 +42,11 @@ _LOGGER = logging.getLogger(__name__)
 # poll non-notifiable data points; notifiable ones arrive via NotifyData
 UPDATE_INTERVAL = timedelta(seconds=60)
 
+# the seat allows only one BLE link — release ours after this much inactivity
+# so the official remote control can connect.  Pushes and writes re-arm the
+# timer; scheduled polls do not (otherwise the link would never drop).
+IDLE_DISCONNECT = timedelta(seconds=30)
+
 
 class GeberitCoordinator(DataUpdateCoordinator[dict[tuple[int, int], Any]]):
     """Holds the BLE link and the current value of every data point."""
@@ -59,6 +65,8 @@ class GeberitCoordinator(DataUpdateCoordinator[dict[tuple[int, int], Any]]):
         self.model: str | None = None
         self._stack_built = False
         self._lock = asyncio.Lock()
+        self._hold = False
+        self._unsub_idle = None
 
     # -- link management -----------------------------------------------------
 
@@ -67,8 +75,7 @@ class GeberitCoordinator(DataUpdateCoordinator[dict[tuple[int, int], Any]]):
         _LOGGER.warning("AquaClean %s disconnected", self.address)
         if self.client is client:
             self.client = None
-        # mark entities unavailable until the next refresh reconnects
-        self.async_update_listeners()
+        self._cancel_idle()
 
     @property
     def connected(self) -> bool:
@@ -123,9 +130,12 @@ class GeberitCoordinator(DataUpdateCoordinator[dict[tuple[int, int], Any]]):
         if not self._stack_built:
             await self._discover_datapoints()
             self._stack_built = True
+        # NotifyEnable subscriptions live and die with the link
+        await self._subscribe_dps()
+        self._arm_idle()
 
     async def _discover_datapoints(self) -> None:
-        """Inventory + subscribe to every status data point + initial read."""
+        """Inventory + model name; runs once, results are cached."""
         defs = await self.cmds.inventory()
         self.defs = {d.dpid: d for d in defs}
         _LOGGER.info("AquaClean inventory: %d data points", len(defs))
@@ -136,7 +146,10 @@ class GeberitCoordinator(DataUpdateCoordinator[dict[tuple[int, int], Any]]):
                     self.model = f["payload"].split(b"\x00")[0].decode("utf-8", "replace")
                 except Exception:
                     pass
-        for d in defs:
+
+    async def _subscribe_dps(self) -> None:
+        """NotifyEnable every status data point; runs on every connect."""
+        for d in self.defs.values():
             if not d.notifiable:
                 continue
             for inst in range(max(1, d.instances)):
@@ -148,10 +161,49 @@ class GeberitCoordinator(DataUpdateCoordinator[dict[tuple[int, int], Any]]):
                 except Exception as e:
                     _LOGGER.debug("notify_enable DP %d[%d] failed: %s", d.dpid, inst, e)
 
+    # -- idle disconnect -------------------------------------------------------
+
+    @property
+    def hold_connection(self) -> bool:
+        """True: keep the link permanently (blocks the official remote)."""
+        return self._hold
+
+    @hold_connection.setter
+    def hold_connection(self, on: bool) -> None:
+        self._hold = on
+        if on:
+            self._cancel_idle()
+        else:
+            self._arm_idle()
+
+    def _arm_idle(self) -> None:
+        """(Re)arm the idle disconnect timer."""
+        if self._hold or not self.connected:
+            return
+        self._cancel_idle()
+        self._unsub_idle = async_call_later(
+            self.hass, IDLE_DISCONNECT, self._idle_disconnect)
+
+    def _cancel_idle(self) -> None:
+        if self._unsub_idle is not None:
+            self._unsub_idle()
+            self._unsub_idle = None
+
+    async def _idle_disconnect(self, _now) -> None:
+        self._unsub_idle = None
+        async with self._lock:
+            # a push/write may have re-armed the timer while we waited
+            if self.client is not None and self._unsub_idle is None:
+                _LOGGER.debug(
+                    "idle timeout: disconnecting %s to free the radio",
+                    self.address)
+                await self.client.disconnect()
+
     # -- data ----------------------------------------------------------------
 
     @callback
     def _on_unsolicited(self, frame: dict) -> None:
+        self._arm_idle()
         if frame["id"] == CommandId.NotifyData and frame["dpid"] is not None:
             d = self.defs.get(frame["dpid"])
             inst = frame["instance"] or 0
@@ -194,8 +246,10 @@ class GeberitCoordinator(DataUpdateCoordinator[dict[tuple[int, int], Any]]):
                 raise HomeAssistantError(
                     f"write DP {dpid} on {self.address} failed: {err}"
                 ) from err
+            self._arm_idle()
 
     async def async_shutdown(self) -> None:
+        self._cancel_idle()
         if self.client and self.client.is_connected:
             await self.client.disconnect()
         self.client = None

@@ -29,6 +29,5 @@ class GeberitEntity(CoordinatorEntity):
         self._attr_name = name
         self._attr_device_info = device_info(coordinator)
 
-    @property
-    def available(self) -> bool:
-        return self.coordinator.connected and super().available
+    # availability follows coordinator.last_update_success, not the link
+    # state — the radio is deliberately released when idle
