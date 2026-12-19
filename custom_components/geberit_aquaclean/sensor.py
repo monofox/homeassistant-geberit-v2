@@ -11,12 +11,15 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import UnitOfTime
 from homeassistant.core import callback
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.event import async_track_time_interval
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, DP_USER_DETECTION_STATUS
+from .const import (
+    DP_USER_DETECTION_STATUS,
+    SELECT_CONTROLS,
+    SWITCH_CONTROLS,
+)
+from .entity import GeberitEntity
 from .protocol.dp_defs import dp_display_name
 from .protocol.dpvalue import DataPointType
 
@@ -32,22 +35,19 @@ _TICKING_TYPES = (
 )
 
 
-def _device_info(coordinator) -> DeviceInfo:
-    addr = coordinator.address
-    return DeviceInfo(
-        identifiers={(DOMAIN, addr)},
-        name=f"AquaClean {addr}",
-        manufacturer="Geberit",
-        model=coordinator.model or "AquaClean",
-    )
-
-
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = entry.runtime_data
+    # status DPs already shown by a select/switch need no extra sensor
+    controlled = {
+        status_dp
+        for set_dp, status_dp, _ in (
+            *SELECT_CONTROLS.values(), *SWITCH_CONTROLS.values())
+        if set_dp in coordinator.defs and status_dp in coordinator.defs
+    }
     entities = [
         GeberitSensor(coordinator, d, inst)
         for d in coordinator.defs.values()
-        if not d.is_internal and d.readable
+        if not d.is_internal and d.readable and d.dpid not in controlled
         for inst in range(max(1, d.instances))
     ]
     if DP_USER_DETECTION_STATUS in coordinator.defs:
@@ -58,18 +58,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities(entities)
 
 
-class GeberitSensor(CoordinatorEntity, SensorEntity):
+class GeberitSensor(GeberitEntity, SensorEntity):
     """One data point instance."""
 
-    _attr_has_entity_name = True
-
     def __init__(self, coordinator, definition, instance: int) -> None:
-        super().__init__(coordinator)
         self.d = definition
         self.inst = instance
-        addr = coordinator.address
-        self._attr_unique_id = f"{addr}_{self.d.dpid}_{instance}"
-
         name = dp_display_name(self.d.dpid)
         if self.d.instances > 1:
             inst_name = (
@@ -78,9 +72,7 @@ class GeberitSensor(CoordinatorEntity, SensorEntity):
                 else f"Instance {instance}"
             )
             name = f"{name} {inst_name}"
-        self._attr_name = name
-
-        self._attr_device_info = _device_info(coordinator)
+        super().__init__(coordinator, f"{self.d.dpid}_{instance}", name)
         self._attr_extra_state_attributes = {
             "dpid": self.d.dpid,
             "dp_version": self.d.version,
@@ -112,10 +104,6 @@ class GeberitSensor(CoordinatorEntity, SensorEntity):
             self._attr_entity_registry_enabled_default = False
 
     @property
-    def available(self) -> bool:
-        return self.coordinator.connected and super().available
-
-    @property
     def native_value(self):
         data = self.coordinator.data or {}
         v = data.get((self.d.dpid, self.inst))
@@ -137,7 +125,7 @@ class GeberitSensor(CoordinatorEntity, SensorEntity):
 SEAT_TICK = timedelta(seconds=10)
 
 
-class GeberitSeatTimerSensor(CoordinatorEntity, RestoreSensor):
+class GeberitSeatTimerSensor(GeberitEntity, RestoreSensor):
     """Sitting duration derived from DP_USER_DETECTION_STATUS.
 
     session=True  -> duration of the current/last sitting session
@@ -145,19 +133,16 @@ class GeberitSeatTimerSensor(CoordinatorEntity, RestoreSensor):
     session=False -> cumulative sitting time, restored across restarts
     """
 
-    _attr_has_entity_name = True
     _attr_device_class = SensorDeviceClass.DURATION
     _attr_native_unit_of_measurement = UnitOfTime.SECONDS
     _attr_suggested_unit_of_measurement = UnitOfTime.MINUTES
     _attr_icon = "mdi:timer-outline"
 
     def __init__(self, coordinator, *, session: bool) -> None:
-        super().__init__(coordinator)
         self._session = session
         kind = "session" if session else "total"
-        self._attr_unique_id = f"{coordinator.address}_seat_{kind}_duration"
-        self._attr_name = f"Seat {kind} duration"
-        self._attr_device_info = _device_info(coordinator)
+        super().__init__(coordinator, f"seat_{kind}_duration",
+                         f"Seat {kind} duration")
         self._seat_start: datetime | None = None
         self._elapsed = 0.0
         self._unsub_tick = None
@@ -198,10 +183,6 @@ class GeberitSeatTimerSensor(CoordinatorEntity, RestoreSensor):
         if self._unsub_tick is not None:
             self._unsub_tick()
             self._unsub_tick = None
-
-    @property
-    def available(self) -> bool:
-        return self.coordinator.connected and super().available
 
     @property
     def native_value(self) -> int:

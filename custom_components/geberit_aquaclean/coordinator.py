@@ -15,6 +15,7 @@ from bleak_retry_connector import (
 
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
@@ -179,6 +180,20 @@ class GeberitCoordinator(DataUpdateCoordinator[dict[tuple[int, int], Any]]):
                     except Exception as e:
                         _LOGGER.debug("read DP %d[%d] failed: %s", d.dpid, inst, e)
             return data
+
+    async def async_write_dp(
+        self, dpid: int, data: bytes, instance: int | None = None
+    ) -> None:
+        """Serialize a DP write on the command channel."""
+        async with self._lock:
+            if not self.connected:
+                await self._connect()
+            try:
+                await self.cmds.write(dpid, data, instance)
+            except Exception as err:
+                raise HomeAssistantError(
+                    f"write DP {dpid} on {self.address} failed: {err}"
+                ) from err
 
     async def async_shutdown(self) -> None:
         if self.client and self.client.is_connected:

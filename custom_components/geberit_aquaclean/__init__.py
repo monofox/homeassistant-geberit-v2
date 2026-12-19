@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import GeberitCoordinator
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.BUTTON, Platform.SELECT, Platform.SENSOR, Platform.SWITCH]
 
 type GeberitConfigEntry = ConfigEntry[GeberitCoordinator]
 
