@@ -1,2 +1,29 @@
-__pycache__
-pyenv
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# virtualenvs
+pyenv/
+.venv/
+venv/
+
+# tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# editors
+.idea/
+.vscode/
+*.swp
+
+# local HA dev config
+config/
+.homeassistant/
+home-assistant.log*

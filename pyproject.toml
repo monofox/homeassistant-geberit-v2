@@ -29,11 +29,8 @@ dependencies = [
 ]
 
 [project.urls]
-"Homepage"      = "https://git.monobear.eu/xxxx"
-#"Documentation" = "https://bleak.readthedocs.io"
-#"Changelog"     =  "https://github.com/hbldh/bleak/blob/develop/CHANGELOG.rst"
-#"Support"       =  "https://github.com/hbldh/bleak/discussions"
-#"Issues"        =  "https://github.com/hbldh/bleak/issues"
+"Homepage"      = "https://git.monobear.eu/mono/homeassistant-geberit-v2"
+"Issues"        = "https://git.monobear.eu/mono/homeassistant-geberit-v2/issues"
 
 [build-system]
 requires = ["hatchling"]

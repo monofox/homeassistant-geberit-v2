@@ -1,14 +1,21 @@
 {
   "domain": "geberit_aquaclean",
   "name": "Geberit AquaClean",
-  "bluetooth": [],
-  "codeowners": [],
+  "bluetooth": [
+    {
+      "service_uuid": "559eb000-2390-11e8-b467-0ed5f89f718b"
+    },
+    {
+      "service_uuid": "0000fd48-0000-1000-8000-00805f9b34fb"
+    }
+  ],
+  "codeowners": ["@mono"],
   "config_flow": true,
   "dependencies": ["bluetooth"],
-  "documentation": "https://github.com/geberit-aquaclean",
+  "documentation": "https://git.monobear.eu/mono/homeassistant-geberit-v2",
   "integration_type": "device",
   "iot_class": "local_push",
-  "issue_tracker": "",
-  "requirements": ["cobs>=1.2.0"],
+  "issue_tracker": "https://git.monobear.eu/mono/homeassistant-geberit-v2/issues",
+  "requirements": ["cobs>=1.2.0", "cryptography"],
   "version": "0.1.0"
 }
