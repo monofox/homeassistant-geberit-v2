@@ -1,0 +1,16 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to AquaClean",
+        "description": "Enter the Bluetooth MAC address of the AquaClean seat.",
+        "data": {
+          "address": "Device address"
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "Not a valid MAC address"
+    }
+  }
+}

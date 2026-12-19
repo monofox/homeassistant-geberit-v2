@@ -1,0 +1,44 @@
+[project]
+name = "geberitv2"
+version = "0.0.1"
+description = "BLE Client for Geberit v2 devices"
+authors = [{ name = "Lukas Schreiner", email = "dev@lschreiner.de" }]
+license = "MIT"
+readme = "README.md"
+requires-python = ">=3.9"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "Environment :: Console",
+    "Topic :: Utilities",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Unix",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "bleak==1.1.0",
+    "cobs==1.2.2",
+    "cryptography>=43.0"
+]
+
+[project.urls]
+"Homepage"      = "https://git.monobear.eu/xxxx"
+#"Documentation" = "https://bleak.readthedocs.io"
+#"Changelog"     =  "https://github.com/hbldh/bleak/blob/develop/CHANGELOG.rst"
+#"Support"       =  "https://github.com/hbldh/bleak/discussions"
+#"Issues"        =  "https://github.com/hbldh/bleak/issues"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project.scripts]
+geberit-cli = "geberitv2.main:launch"
+
