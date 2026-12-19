@@ -32,14 +32,17 @@ Unofficial, reverse-engineered — not affiliated with Geberit AG.
 
 ## Installation
 
-### HACS (custom repository)
+### HACS (recommended)
 
-HACS only supports repositories hosted on github.com. If you use a GitHub
-mirror of this repository:
+The canonical repository lives on GitLab; HACS can only install from
+github.com, so use the GitHub mirror:
 
-1. **HACS → ⋮ → Custom repositories** → add the repository URL as
-   category **Integration**
-2. Install **Geberit AquaClean**, restart Home Assistant
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=<github-user>&repository=homeassistant-geberit-v2&category=integration)
+
+Or manually: **HACS → ⋮ → Custom repositories** → add
+`https://github.com/<github-user>/homeassistant-geberit-v2` as
+category **Integration** → install **Geberit AquaClean** → restart
+Home Assistant.
 
 ### Manual
 
@@ -105,6 +108,23 @@ integration was reverse-engineered with:
 `.gitlab-ci.yml` runs hassfest against the component on every push
 (`ghcr.io/home-assistant/hassfest`), runs the replay/loopback test, and
 builds `geberit_aquaclean.zip` on tags.
+
+## GitHub mirror (for HACS)
+
+The repo is developed on GitLab and mirrored to github.com for HACS
+distribution. One-time setup:
+
+1. Create an empty public repo `homeassistant-geberit-v2` on github.com.
+2. **GitLab project → Settings → Repository → Mirroring repositories** →
+   add `https://github.com/<github-user>/homeassistant-geberit-v2.git`,
+   method **Push**, authenticate with a GitHub PAT (scope `repo`).
+   Mirroring replicates all branches and tags automatically on push.
+3. `.github/workflows/` (hassfest + HACS validation) run on the mirror
+   side.
+
+For clean versioned updates in HACS, cut a GitHub release per tag on the
+mirror (no assets needed — HACS installs `custom_components/geberit_aquaclean`
+straight from the source archive).
 
 ## License
 
